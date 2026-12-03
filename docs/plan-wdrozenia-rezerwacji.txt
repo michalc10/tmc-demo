@@ -1,0 +1,144 @@
+TMC | Panel rejestracji i rezerwacja wizyt
+Plan wdrożenia dla zespołu i modeli programistycznych • 3 grudnia 2026
+
+1. Założenia i decyzje do potwierdzenia
+
+Projekt TMC w Codex wskazuje na pulpit. Nie ustalono repozytorium strony, używanego systemu gabinetowego ani sposobu logowania personelu. Pierwsze zadanie identyfikuje te zależności. Ten dokument opisuje plan, a nazwy encji i adresy API są propozycją do dopasowania do repozytorium.
+
+Przyjmij jedną placówkę w Polsce, strefę Europe/Warsaw, trzy gabinety i trzech lekarzy. Każda wizyta wymaga jednego lekarza i jednego gabinetu przez cały czas trwania. Jedna usługa wymaga konkretnego gabinetu. Ten gabinet może służyć innym usługom, jeśli placówka na to pozwala. Pierwszeństwo przy doborze gabinetu dla usługi elastycznej mają inne odpowiednie pokoje. Lekarz może zmienić gabinet między wizytami. Określenie „ten sam lekarz” wymaga wyboru pacjenta lub uprawnionej rejestracji.
+
+Czas trwania wynika z wariantu usługi (30 albo 60 minut). Jeżeli jedna usługa ma dwa warianty, oba mają własne identyfikatory i czytelne nazwy. Propozycja na start: początki co 30 minut, bez bufora, trzy najbliższe podpowiedzi i horyzont 90 dni. To parametry do uzgodnienia z rejestracją. Ustal również minimalne wyprzedzenie, zasady odwołania, przerwy na przygotowanie pokoju, obsługę opiekunów i zasady wizyt przez telefon. Obsługę dzieci lub osób reprezentowanych uruchom dopiero po określeniu procesu weryfikacji uprawnienia przedstawiciela.
+
+2. Przykład, który muszą przejść wszystkie kanały rezerwacji
+
+Gabinet A ma sprzęt do usługi specjalnej. Lekarz Anna ma w nim wizytę 09:00–10:00. Lekarze Jan i Ewa są wolni. Jan może o 09:30 przyjąć pacjenta na 30-minutową konsultację w B lub C. Nie może o 09:30 wykonać usługi specjalnej. Anna nie może o 09:30 przyjąć pacjenta w innym pokoju. O 10:00 gabinet A wraca do puli, o ile nie ma przerwy lub kolejnej wizyty.
+
+Pacjent wybierający Annę widzi pierwszy wolny termin u Anny. Jeżeli Jan może go przyjąć wcześniej, pokazujemy to w osobnej propozycji z nazwiskiem Jana. Zmiana lekarza wymaga świadomego wyboru. Po przełożeniu wizyty przez recepcję ten sam stan muszą widzieć pacjent, lekarz i kolejny pracownik rejestracji.
+
+3. Ekrany pacjenta
+
+A. Strona usługi. Jedno główne działanie „Umów wizytę”. Obok czas trwania, cena prywatnej wizyty, jeśli została ustalona, i najbliższy dostępny termin. Wybrana usługa przechodzi do następnego kroku. Przeglądanie terminów jest dostępne bez logowania.
+
+B. Lekarz i termin. Domyślna opcja dla nowej osoby to „Pierwszy dostępny lekarz”. Można wybrać konkretne nazwisko. Po bezpiecznym rozpoznaniu powracającego pacjenta pokaż przycisk „Wybierz lekarza z poprzedniej wizyty”. Podpowiedź opieraj na ostatniej odbytej wizycie pacjenta u lekarza uprawnionego do wybranej usługi. Pamiętaj jawny wybór w obrębie procesu. Pacjent może też sam wybrać nazwisko bez odczytu historii.
+
+Na telefonie pokaż trzy najbliższe opcje jako duże przyciski, np. „Wtorek, 8 grudnia · 10:30–11:00 · lek. Anna”. Pod nimi „Pokaż inne dni”. Pomiń puste dni w pierwszych propozycjach. Po wybraniu konkretnego dnia pokaż również stan braku terminu i odsyłacz do kolejnego dostępnego dnia. Przy braku terminów u wybranego lekarza udostępnij osobno „Sprawdź innych lekarzy” oraz numer rejestracji. Nie ujawniaj nazwiska pacjenta, przyczyny zajętości ani zawartości cudzego kalendarza.
+
+C. Dane i potwierdzenie. Dopiero po wyborze godziny poproś o minimalne dane uzgodnione dla danego procesu. Proponowany zestaw dla prywatnej rezerwacji to imię, nazwisko i jeden kanał kontaktu. Nie pobieraj opisu choroby w formularzu rezerwacji. Zweryfikuj kontakt, a przy korzystaniu z historii lub zarządzaniu wizytami zweryfikuj też uprawnienie do konkretnego profilu. Wspólny numer telefonu rodziny sam w sobie nie identyfikuje pacjenta. Na ekranie podsumowania pokaż usługę, lekarza, pełną datę, godziny, lokalizację, cenę jeśli dotyczy oraz zasady zmian. Przycisk „Potwierdź rezerwację” tworzy wizytę.
+
+D. Wynik. Po zatwierdzeniu przez serwer pokaż „Wizyta zarezerwowana”, podsumowanie, „Zmień termin” i „Odwołaj wizytę”. Jeżeli ktoś właśnie zajął termin, zachowaj wybory i dane w pamięci formularza, pokaż trzy świeże propozycje, przenieś fokus do komunikatu. Po utracie połączenia przy zapisie pokaż „Sprawdzamy status rezerwacji” i ponów z tym samym kluczem żądania. Kliknięcie linku w wiadomości nie zmienia wizyty. Po weryfikacji użytkownik wykonuje zmianę świadomie na osobnym ekranie.
+
+We wszystkich widokach zaprojektuj ładowanie, błąd z ponowieniem, brak wyników i sukces. Formularz ma działać na ekranie 320 px, z powiększeniem tekstu i samą klawiaturą. Użyj widocznego fokusu, powiązanych etykiet, komunikatów odczytywanych przez czytnik i tekstowego oznaczenia statusów. Zaproponowany cel to WCAG 2.2 AA. Rejestrację kontaktową pokaż również jako alternatywę dla samodzielnej rezerwacji.
+
+4. Panel personelu
+
+Ekran startowy rejestracji: dzisiejsza data, przycisk „Nowa wizyta”, przełącznik „Lekarze / Gabinety”, nawigacja dzień/tydzień i wyszukiwanie w zakresie uprawnień. Dzień ma trzy kolumny. W widoku gabinetów widać od razu, czy gabinet specjalny jest wolny. Karta wizyty pokazuje godziny, usługę, lekarza lub gabinet i status. Dane identyfikujące pacjenta ogranicz do zakresu potrzebnego użytkownikowi. Na małym ekranie użyj listy godzinowej z filtrem lekarza lub gabinetu.
+
+Kliknięcie pustego miejsca otwiera tworzenie z wypełnioną datą i zasobem. Po wybraniu usługi pokaż wykonalne opcje, czas zakończenia i trzy najbliższe alternatywy. Panel szczegółów umożliwia przełożenie, zmianę gabinetu, odwołanie, oznaczenie odbycia lub nieobecności, stosownie do uprawnień. Przy przełożeniu zestaw „Obecna wizyta” i „Nowy termin” obok siebie. Zatwierdzenie zapisuje całą zmianę. Przeciąganie karty tylko otwiera to samo podsumowanie. Formularz „Przełóż” jest pełną alternatywą klawiaturową. Po konflikcie odśwież zmienioną część kalendarza i zaoferuj nowe godziny.
+
+Oddziel konfigurację usług, uprawnień lekarzy, gabinetów, godzin pracy, przerw i urlopów od codziennej rejestracji. Przed zamknięciem gabinetu lub skróceniem dyżuru wyświetl listę kolidujących rezerwacji. W pierwszej wersji odrzuć zmianę grafiku, dopóki personel nie rozwiąże konfliktów. Aktualizację dyżuru i rezerwacje serializuj tym samym mechanizmem. Przy dłuższej awarii placówka może wstrzymać nowe zapisy, zachowując możliwość kontaktu z rejestracją.
+
+5. Backend i model danych
+
+Preferowany układ to moduł rezerwacji w istniejącym backendzie, jedna transakcyjna baza jako źródło prawdy i osobny proces wysyłki powiadomień. Jeśli placówka ma nadrzędny system gabinetowy, najpierw ustal właściciela zapisu i protokół potwierdzenia. Jeżeli inny kanał może zająć ten sam czas poza naszą transakcją, lokalne zabezpieczenia nie wystarczą. Zintegruj atomową rezerwację u właściciela grafiku albo przydziel rozłączne pule dostępności. Do czasu potwierdzenia wystawiaj status oczekujący, nigdy fałszywe potwierdzenie.
+
+Minimalny model:
+• Doctor, Room, ServiceVariant, DoctorService, AllowedRoom. Jedna relacja dopuszczalnych gabinetów obsługuje również usługę z dokładnie jednym pokojem. Czas trwania dopuszcza wyłącznie 30 i 60 minut. Wygaszenie lekarza lub usługi zachowuje historię wizyt.
+• WorkingHours, ScheduleException, ResourceBlock. Godziny wyliczane z lokalnego grafiku placówki. Przerwy, urlopy i awarie odnoszą się do lekarza albo gabinetu. Dane demonstracyjne zawierają wszystkie trzy pokoje i trzech lekarzy.
+• PatientProfile, ContactMethod oraz zweryfikowane powiązanie profilu z użytkownikiem. Weryfikacja skrzynki lub telefonu daje dostęp tylko do zakresu, który bezpiecznie z nim powiązano. Nie scalaj pacjentów automatycznie po nazwisku lub kontakcie. Jeśli nie ma wiarygodnego połączenia z historią, pokaż zwykły wybór lekarza.
+• Appointment przechowuje identyfikator pacjenta, lekarza, gabinet, wariant usługi, start i koniec, migawkę długości, status, kanał utworzenia i numer wersji. Migawka chroni stare wizyty po zmianie katalogu. Zapisuj chwile czasu w UTC, wyświetlaj Europe/Warsaw. Na dacie zmiany czasu pomijaj nieistniejące lokalne godziny, a powtórzone oznaczaj offsetem. Nie obliczaj końca na podstawie domyślnej strefy urządzenia.
+• ResourceOccupation wiąże zasób i półotwarty przedział [start, koniec) z wizytą albo blokadą. W obrębie jednej transakcji potwierdzona wizyta tworzy dokładnie dwa wpisy zajętości, dla lekarza i gabinetu. Zlecone przerwy i awarie korzystają z tej samej ochrony. Osobno przechowuj audyt, klucze idempotencji i zdarzenia oczekujące na wysyłkę (outbox).
+• Stan początkowy po skutecznym zapisie to „potwierdzona”. Z niego można przełożyć wizytę z zachowaniem ID lub przejść do „odwołana”, „odbyta”, „nieobecność”. Dwa ostatnie dotyczą wizyt, których planowany koniec minął. Odwołanie zwalnia zajętość w tej samej transakcji. Stany końcowe chroni maszyna stanów. Historia przełożeń zapisuje stare i nowe parametry oraz wykonawcę.
+
+6. Obliczanie podpowiedzi i ochrona przed kolizją
+
+Wyszukiwanie i zapis mają wywoływać tę samą funkcję oceny terminu, z wstrzykiwanym zegarem do testów. Dla usługi pobierz kwalifikujących się lekarzy i dozwolone pokoje. Dla konkretnego lekarza zawęź zbiór na wejściu. Dla każdej kwalifikującej się pary przetnij okna placówki, lekarza i gabinetu, odejmij zajętość obydwu, uwzględnij wyprzedzenie i horyzont. W każdym pozostałym oknie wygeneruj początki na siatce. Wymagaj, by cały czas usługi zmieścił się w jednym ciągłym przedziale dla tej samej pary. Dwa luźne półgodzinne okna lub zmiana pokoju w połowie nie tworzą wizyty godzinnej.
+
+Sortuj rosnąco po czasie. Przy remisie preferuj gabinet niewymagany przez usługę specjalną, potem stabilny identyfikator. Dla pacjenta usuń powtórzenia tej samej godziny u tego samego lekarza wynikające z kilku pokoi. W trybie „pierwszy dostępny” na pierwszym ekranie pokaż trzy różne godziny, jeśli istnieją; pełny widok może pokazać innych lekarzy o tej samej godzinie. Podpowiedź przełożenia ignoruje starą zajętość tylko tej konkretnej wizyty po sprawdzeniu uprawnień. Każda oferta dotyczy konkretnego lekarza; backend może ponownie dobrać pasujący pokój przy zapisie, o ile pacjentowi nie obiecano konkretnego pokoju.
+
+W pierwszej wersji wyświetlenie terminu i wypełnianie formularza nie blokują zasobów. Publiczny kalendarz zwraca jedynie dostępność. Przy zapisie transakcja od nowa sprawdza uprawnienia, grafik, czas, kwalifikacje, dopuszczalne gabinety i zajętość; czas zakończenia wylicza serwer. Dla tej wielkości placówki prostą strategią jest jeden trwały wiersz blokady grafiku na placówkę, blokowany do końca krótkiej transakcji przez wszystkie operacje zmieniające dostępność. Po uzyskaniu blokady czytaj aktualny stan, np. w PostgreSQL READ COMMITTED. Unikaj operacji sieciowych w transakcji.
+
+Jeśli stos obejmuje PostgreSQL: dodatkowo na aktywnej zajętości zastosuj ograniczenie wykluczające GiST dla równego identyfikatora zasobu i nakładającego się tstzrange, z btree_gist dla identyfikatorów wymagających tej klasy operatorów. Używaj wspólnej przestrzeni identyfikatorów zasobów albo uwzględnij typ zasobu w kluczu. Wymuś poprawny niepusty przedział i przedziały półotwarte. W innym silniku wybierz równoważny mechanizm transakcyjny i udowodnij go testem na dwóch niezależnych połączeniach. Sam odczyt wolnego terminu przed INSERT-em nie zabezpiecza przed dwoma zapisami.
+
+Przełożenie podmienia oba wpisy zajętości i zwiększa wersję wizyty atomowo. Niepowodzenie przywraca poprzedni stan w całości. Wersja rekordu chroni przed nadpisaniem zmian drugiego pracownika. Klucz idempotencji należy do wykonawcy i operacji, przechowuje odcisk żądania i wynik; identyczne ponowienie zwraca tę samą wizytę, inna treść z tym samym kluczem daje konflikt. Przy duplikacie najpierw rozpoznaj zakończoną operację, dopiero potem sprawdzaj wersję i dostępność. Rozwiązywanie konfliktu nigdy nie zmienia samoczynnie obiecanego lekarza ani godziny.
+
+7. Kontrakt API do uzgodnienia z istniejącą stroną
+
+• GET /services i GET /availability?serviceVariantId=…&doctorId=…&from=…&to=… udostępniają katalog i ograniczone czasowo wyniki. Publiczna opcja zawiera start, koniec, strefę, identyfikator i nazwę lekarza. Nie zawiera danych o innych wizytach. Jeden selektor zasila karty najbliższych godzin i pełny kalendarz.
+• POST /appointments przyjmuje wariant usługi, lekarza i początek oraz bezpiecznie związane dane rezerwującego. Nagłówek Idempotency-Key jest wymagany. Sukces zwraca ID, status, wersję, termin i potwierdzonego lekarza. Dane właściciela i rolę personelu ustala serwer.
+• POST /appointments/{id}/reschedule oraz /cancel sprawdzają zakres uprawnień, wersję i klucz idempotencji. Osobna operacja personelu zmienia status po wizycie. Link samoobsługowy jest losowy, krótkotrwały, odwoływalny i ograniczony do właściwej wizyty; szczegóły i modyfikacje wymagają odpowiedniej weryfikacji. Nie umieszczaj danych wizyty w adresie.
+• GET /staff/calendar filtruje po dacie, lekarzu i pokoju. Uprawnione operacje personelu obsługują grafik i blokady. Recepcyjny i publiczny zapis korzystają z jednej usługi domenowej. Uprawnione wyszukiwanie pacjenta jest osobnym zasobem z ograniczonym wynikiem i audytem.
+• Konflikt terminu: 409 SLOT_UNAVAILABLE i świeże propozycje lub możliwość ich natychmiastowego pobrania. Konflikt wersji: 409 STALE_VERSION i odświeżenie rekordu po autoryzacji. Niepoprawny przedział/wybór usługi: 422. Po przekroczeniu limitu zapytań lub kodów: 429. Przy braku dostępu nie ujawniaj istnienia cudzego pacjenta ani wizyty. Przykłady odpowiedzi w repozytorium wyłącznie na danych fikcyjnych.
+
+8. RODO, bezpieczeństwo i eksploatacja
+
+Sama informacja o zarezerwowaniu świadczenia może ujawniać dane o zdrowiu. Poniższe wymagania są częścią wdrożenia. Podstawa prawna zależy od statusu placówki, rodzaju świadczeń i rzeczywistych przepływów danych. Właścicielem decyzji jest administrator danych TMC, przy wsparciu IOD, jeśli został wyznaczony, lub doradcy prawnego.
+
+• Przed startem spisz cele, kategorie danych, odbiorców, podstawę z art. 6 i, gdy przetwarzane są dane o zdrowiu, właściwy wyjątek z art. 9 RODO. Przy udzielaniu świadczeń lub zarządzaniu opieką oceń art. 9 ust. 2 lit. h wraz z warunkami ust. 3 i prawem krajowym. Oddziel rezerwację, komunikaty organizacyjne, audyt i ewentualny marketing. Nie wymuszaj ogólnej zgody na przetwarzanie jako warunku podstawowego zapisu. Zapewnij informację zgodną z art. 13 przy zbieraniu danych, a przy innych źródłach oceń art. 14.
+• Ogranicz pola i domyślną widoczność. Rejestracja widzi dane organizacyjne, lekarz własny plan i niezbędne dane swoich pacjentów, administrator techniczny konfiguruje system bez automatycznego dostępu do historii pacjentów. Egzekwuj rolę i zakres konkretnego obiektu w backendzie. Konta personelu indywidualne, MFA, odebranie dostępów po odejściu, bezpieczne sesje, TLS, szyfrowane kopie i oddzielne zarządzanie sekretami. Personel recepcji pracuje na upoważnieniach i jest objęty obowiązkiem poufności.
+• Rozdziel terminarz, dane kontaktowe, dokumentację medyczną, audyt, kolejkę powiadomień i kopie zapasowe. Dla każdej kategorii TMC ustala okres, początek biegu, wyjątki i procedurę usunięcia. Ocenić, które wpisy ustawowo tworzą dokumentację lub inne obowiązkowe wykazy. Zasadniczy okres dla dokumentacji medycznej wynosi 20 lat z wyjątkami; nie kopiuj go automatycznie na wszystkie dane techniczne i rezerwacyjne. Obsłuż żądania pacjentów po weryfikacji tożsamości, także wtedy, gdy obowiązek przechowywania ogranicza możliwość usunięcia.
+• Sprawdź hosting, SMS, e-mail, monitoring i podwykonawców; zawrzyj umowy powierzenia tam, gdzie wymagane, i oceń transfery poza EOG. Wyłącz nagrywanie sesji oraz zewnętrzne piksele na ścieżce rezerwacji. Logi diagnostyczne bez nazwisk, kontaktów, treści formularzy, tokenów i nazw usług powiązanych z pacjentem. Audyt zawiera minimalne identyfikatory, wykonawcę, czynność i czas; dostęp ograniczony, zapisy chronione przed nieuprawnioną modyfikacją. SMS/e-mail oszczędny w treści; szczegóły wizyty dostępne w zweryfikowanym widoku.
+• Udokumentuj rejestr czynności, ocenę ryzyka, ocenę potrzeby DPIA i wyznaczenia IOD; wykonaj DPIA przed startem, jeśli przetwarzanie może powodować wysokie ryzyko. Procedura naruszeń obejmuje ocenę ryzyka, rejestr zdarzeń, zgłoszenie organowi bez zbędnej zwłoki, w miarę możliwości w 72 godziny od stwierdzenia, gdy zachodzi obowiązek, oraz zawiadomienie osób, gdy spełnione są przesłanki. Właściciel placówki zatwierdza matrycę ról, retencję i procedury na podstawie rzeczywistej konfiguracji.
+• Zliczaj zbiorczo przejścia od wyboru usługi do potwierdzenia, liczbę konfliktów i czas oczekiwania na dostępność. Monitoruj błędy transakcji, zaległe wiadomości i kopie. Nie wysyłaj identyfikatorów pacjenta do analityki. Proponowane cele pilota: p95 dostępności poniżej 500 ms dla 30 dni przy uzgodnionym obciążeniu, RPO 15 minut i RTO 4 godziny, po potwierdzeniu kosztów. Dla placówki z NFZ sprawdź zakres obowiązków centralnej e-rejestracji dla konkretnych świadczeń.
+
+Źródła do decyzji prawnych:
+RODO, w szczególności art. 5, 6, 9, 12–22, 25, 28, 30, 32–37 i rozdział V — https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=PL
+Rzecznik Praw Pacjenta, okres przechowywania dokumentacji — https://www.gov.pl/web/rpp/dostep-do-dokumentacji-medycznej-likwidacja-placowki-medycznej-smierc-lekarza-czas-przechowywania
+Ministerstwo Zdrowia, centralna e-rejestracja i zakres wdrożenia — https://www.gov.pl/web/zdrowie/centralna-e-rejestracja-cer
+
+9. Kolejka zadań do przekazywania modelom
+
+Wykonuj zadania w podanej kolejności zależności. Jeden model dostaje jedno zadanie, odpowiednią sekcję tego dokumentu i wynik poprzednika. Każde zadanie kończy się odbiorem. Jeżeli test odbioru zawodzi, najpierw popraw przyczynę w bieżącym zadaniu. Dane testowe zawsze fikcyjne.
+
+T00 | Rozpoznanie | wejście: dostęp do strony i kontakt do TMC
+Ustal repozytorium, komendy uruchomienia/testów, komponenty UI, istniejące logowanie, bazę, system gabinetowy i właściciela grafiku we wszystkich kanałach. Zbierz tabelę 3 lekarzy × warianty usług × dopuszczalne pokoje, godziny i wyjątki. Wynik: mapa integracji, słownik pojęć, decyzje ze wskazaniem właściciela. Odbiór: rejestracja potwierdza przykład z sekcji 2, specjalny pokój i zasady identyfikacji stałego pacjenta.
+
+T01 | Prototyp ścieżki | po T00
+Przygotuj makiety mobilne usługa → lekarz/termin → dane → potwierdzenie oraz desktopowy dzień recepcji. Dodaj konflikt, pusty dzień, brak terminów u ulubionego lekarza i wersję klawiaturową. Odbiór: osoba testowa bez pomocy wybiera godzinę u wskazanego lekarza, a rejestratorka znajduje wolny gabinet i przekłada wizytę bez utraty starej przy konflikcie.
+
+T02 | Model i migracje | po T00
+Zaimplementuj relacje z sekcji 5, zakresy, indeksy i ograniczenia bazy. Przygotuj migrację zgodną z aktualnymi danymi i plan wycofania. Odbiór: na docelowym silniku dwa różne gabinety nie umożliwiają podwójnego zapisu lekarza, a dwóch lekarzy nie zajmuje jednego pokoju w nakładającym się czasie. Stykanie końca i początku jest dozwolone.
+
+T03 | Role, tożsamość i prywatność | po T00 i T02
+Wykorzystaj istniejące mechanizmy tożsamości, wdroż autoryzację obiektową, sesje oraz ochronę weryfikacji kontaktu. Rozdziel dane demonstracyjne i produkcyjne. Przygotuj z TMC mapę przepływów i projekt retencji. Odbiór: testy negatywne każdej roli, wspólnego numeru telefonu i cudzej wizyty, sprawdzenie maskowania logów.
+
+T04 | Silnik dostępności | po T02
+Zaimplementuj kwalifikacje, grafik, wyjątki, zakresy i ranking. Wstrzyknij zegar. Dodaj szczegółowe testy tabelaryczne. Odbiór: te same parametry dają deterministyczne propozycje, cały czas wizyty jest wykonalny, a termin z wybranym lekarzem nigdy nie przypisuje innego.
+
+T05 | Rezerwacja, zmiana, anulowanie | po T02–T04
+Połącz transakcje, wersje, idempotencję, audyt i zapis zdarzenia do kolejki nadawczej. Odbiór: równoległy zapis pacjent–recepcja ma jednego zwycięzcę przy jednym wolnym zasobie; timeout po COMMIT i ponowienie zwracają to samo ID. Konflikt przełożenia zachowuje oba stare przydziały.
+
+T06 | API | po T05
+Zaimplementuj kontrakt sekcji 7 w stylu repozytorium. Dodaj testy integracyjne, limity wyszukiwania i prób weryfikacji, obsługę stref i publiczne odpowiedzi bez danych osobowych. Odbiór: test kontraktu sprawdza każdą ścieżkę sukcesu, konfliktu i utraty uprawnień.
+
+T07 | Widoki pacjenta | po T01 i T06
+Wykonaj cztery ekrany z sekcji 3. Zintegruj z prawdziwym API i stanami formularza. Odbiór: pełna rezerwacja z telefonu, podwójne kliknięcie, brak sieci po wysłaniu, wyścig o ostatni pokój, samodzielna zmiana i anulowanie. Po żadnej z tych ścieżek nie powstaje dodatkowa wizyta.
+
+T08 | Recepcja i konfiguracja | po T01 i T06
+Wykonaj dwa widoki zasobów, listę mobilną, panel wizyty i edycję grafików z sekcji 4. Odbiór: zapis telefoniczny znika z publicznej dostępności, zmiana pokoju zwalnia właściwy zasób, równoległa edycja dwóch pracowników powoduje komunikat o wersji. Dodanie urlopu z kolizją pokazuje listę do przełożenia.
+
+T09 | Powiadomienia i retencja | po T03 i T05
+Uruchom worker nadawczy z ponowieniami, opóźnieniami i kolejką błędów. Identyfikuj wiadomość po ID wizyty, wersji i rodzaju zdarzenia. Przed wysyłką przypomnienia sprawdź bieżący termin i status. Użyj deduplikacji dostawcy, jeśli dostępna, oraz jawnie obsłuż niejednoznaczny wynik wysyłki. Zaimplementuj zatwierdzone reguły retencji i przywracania po odtworzeniu kopii. Odbiór: brak SMS nie cofa zapisu, po przełożeniu nie wychodzi przypomnienie o starej godzinie, błędy są widoczne dla właściwej roli.
+
+T10 | Odbiór, migracja i start | po T07–T09
+Na środowisku testowym przeprowadź macierz niżej i próbę odtworzenia bazy. Jeżeli istnieją już umówione wizyty, zmapuj personel i pokoje, wykonaj import próbny, uzgodnij liczby oraz rozwiąż kolizje z recepcją. Zaplanuj krótki punkt przełączenia zapisów lub uzgodnioną synchronizację, żeby w trakcie importu nie zgubić telefonicznych rezerwacji. Uruchom pilota z personelem, potem włącz zapisy dla pacjentów. Wycofanie: wstrzymaj nowe zapisy online, zachowaj potwierdzone wizyty, uzgodnij bieżący grafik z recepcją i przywróć poprzedni kanał. Nie cofaj produkcyjnej bazy do starej kopii kosztem nowych rezerwacji.
+
+10. Minimalna macierz odbioru produkcyjnego
+
+01. A zajęty 09:00–10:00, Jan wolny: brak usługi specjalnej o 09:30; konsultacja w B dostępna.
+02. Anna zajęta w A: żadna jej wizyta w B ani C w tym czasie. O 10:00 kolejna wizyta jest możliwa.
+03. W usłudze 60 min występuje przerwa 10:30–11:00: początek 10:00 jest odrzucony. Usługa 30 min o 10:00 pozostaje dostępna.
+04. Trzy osoby wybierają różne wolne pary lekarz–gabinet w tej samej godzinie: trzy sukcesy. Czwarta próba jest odrzucona.
+05. Dwa niezależne połączenia jednocześnie zapisują różnych lekarzy do A: dokładnie jeden sukces. Analogiczny test dla jednego lekarza i dwóch pokoi. Uruchom na docelowym silniku, z barierą synchronizującą początek prób.
+06. Pacjent wybiera poprzedniego lekarza: brak cichej podmiany przy braku terminu. Przed weryfikacją publiczny formularz nie zdradza historii.
+07. Przełożenie na kolidujący termin zwraca 409 i zachowuje starą wizytę. Udane przełożenie lub anulowanie natychmiast aktualizuje obydwa zasoby.
+08. Dwóch pracowników edytuje tę samą wersję: jedna zmiana, druga otrzymuje konflikt. Utrata odpowiedzi po skutecznym zapisie nie powoduje duplikatu po ponowieniu.
+09. Rezerwacja i jednoczesne dodanie urlopu albo blokady pokoju: brak potwierdzonej wizyty w zamkniętym okresie niezależnie od kolejności transakcji.
+10. Cofnięcie i przesunięcie zegara, przerwy, koniec dyżuru, zmiana długości w katalogu i nieobecny lekarz: poprawna dostępność i niezmienione dane wcześniejszych wizyt.
+11. Cudzy identyfikator, współdzielony kontakt i wygasły link nie otwierają historii ani nie pozwalają zmienić wizyty. Otwarcie linku przez skaner poczty nie odwołuje rezerwacji.
+12. Niedostępny SMS/e-mail: wizyta zachowana, alert i ponowienie nadania. Odtworzenie kopii: uzgodnione wizyty i zajętość, przypomnienia bez masowej ponownej wysyłki.
+13. Na telefonie i klawiaturą użytkownik przechodzi pełną ścieżkę, rozumie konflikt i potrafi odwołać wizytę. Rejestracja umie przełożyć ją bez przeciągania.
+14. Audyt próbny: protokół odtworzenia, test retencji, matryca uprawnień, umowy dostawców, informacja dla pacjenta i podpisana decyzja o gotowości do uruchomienia.
+
+Szablon polecenia do pojedynczego modelu
+
+„Wykonaj zadanie T__ z planu TMC. Przeczytaj wskazane sekcje, AGENTS.md i wynik zadań zależnych. Najpierw wskaż istniejące moduły, które zmienisz. Dostosuj nazwy i wzorce do repozytorium. Nie rozszerzaj zakresu na kolejne zadania. Zaimplementuj zachowanie przez standardowe wejście aplikacji; uruchom testy odbioru na właściwym silniku. Podaj zmienione pliki, dokładne komendy, wyniki, decyzje i otwarte zależności. Jeśli nie można wykonać testu, opisz konkretną przyczynę i nie oznaczaj kryterium jako zaliczone. W przykładach używaj tylko danych fikcyjnych.”
