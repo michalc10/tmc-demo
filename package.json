@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:booking": "vite --mode booking",
+    "demo:api": "node server/demo.mjs",
+    "test:booking": "node --test server/booking.test.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

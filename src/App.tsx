@@ -2,34 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Booking, Reception } from "./booking/Booking";
+import heroImage from "./assets/konsultacja-sluchu.webp";
+
 type TextSize = "100" | "125" | "150";
-type SoundMotionMode = "hearing-aid" | "waves" | "speech" | "spectrum";
-
-type SoundParticle = {
-  offset: number;
-  band: number;
-  speed: number;
-  phase: number;
-};
-
-type HearingAidParticle = {
-  homeX: number;
-  homeY: number;
-  x: number;
-  y: number;
-  velocityX: number;
-  velocityY: number;
-  size: number;
-  phase: number;
-  accent: boolean;
-};
-
-type HearingAidLink = {
-  first: number;
-  second: number;
-  accent: boolean;
-};
-
 const textSizes: { value: TextSize; label: string; shortLabel: string }[] = [
   { value: "100", label: "Zwykły tekst", shortLabel: "A" },
   { value: "125", label: "Większy tekst: 125%", shortLabel: "A+" },
@@ -97,427 +73,12 @@ const customerReviews = [
   "Profesjonalne doradztwo. Wysoka kultura. Polecam.",
 ] as const;
 
-const soundMotionModes: { id: SoundMotionMode; label: string; description: string }[] = [
-  { id: "hearing-aid", label: "Aparat", description: "Aparat słuchowy z punktów płynnie przyciąganych przez kursor" },
-  { id: "waves", label: "Fale", description: "Fale dźwięku podążające za kursorem" },
-  { id: "speech", label: "Rozmowa", description: "Strumień mowy skupiający się przy kursorze" },
-  { id: "spectrum", label: "Widmo", description: "Widmo dźwięku reagujące na ruch kursora" },
-];
-
-function TmcSoundField({ mode, highContrast }: { mode: SoundMotionMode; highContrast: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const stage = canvas?.parentElement;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !stage || !context) return;
-
-    const canvasElement: HTMLCanvasElement = canvas;
-    const drawingContext: CanvasRenderingContext2D = context;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const pointer = { x: 0, y: 0, active: false };
-    const source = { x: 0, y: 0 };
-    let width = 1;
-    let height = 1;
-    let frame = 0;
-    let running = false;
-    let visible = true;
-    let particles: SoundParticle[] = [];
-    let hearingAidParticles: HearingAidParticle[] = [];
-    let hearingAidLinks: HearingAidLink[] = [];
-
-    const palette = highContrast
-      ? { primary: "255, 219, 0", secondary: "255, 255, 255", soft: "255, 255, 255" }
-      : { primary: "206, 92, 62", secondary: "251, 249, 243", soft: "23, 93, 96" };
-
-    function rebuildHearingAid() {
-      const points: { x: number; y: number; accent?: boolean }[] = [];
-      const scale = Math.min(width * .9, height * .88);
-      const centerX = width * .5;
-      const centerY = height * .48;
-      const rotation = -.13;
-      const cosine = Math.cos(rotation);
-      const sine = Math.sin(rotation);
-
-      function addPoint(modelX: number, modelY: number, accent = false) {
-        const rotatedX = modelX * cosine - modelY * sine;
-        const rotatedY = modelX * sine + modelY * cosine;
-        points.push({ x: centerX + rotatedX * scale, y: centerY + rotatedY * scale, accent });
-      }
-
-      for (let row = 0; row <= 18; row += 1) {
-        const progress = row / 18;
-        const modelY = -.25 + progress * .55;
-        const halfWidth = .055 + Math.sin(progress * Math.PI) * .075 + (1 - progress) * .018;
-        const bodyCenterX = -.13 - Math.sin(progress * Math.PI) * .018;
-        const columns = Math.max(3, Math.round(halfWidth / .023));
-        for (let column = -columns; column <= columns; column += 1) {
-          const modelX = bodyCenterX + (column / columns) * halfWidth;
-          const edgeDistance = Math.abs(column / columns);
-          if (edgeDistance > .88 && (row + column) % 2 === 0) continue;
-          addPoint(modelX, modelY, (row + column + 30) % 7 === 0);
-        }
-      }
-
-      const tubeStart = { x: -.07, y: -.245 };
-      const tubeControlOne = { x: .18, y: -.39 };
-      const tubeControlTwo = { x: .34, y: -.12 };
-      const tubeEnd = { x: .19, y: .17 };
-      for (let index = 0; index <= 42; index += 1) {
-        const progress = index / 42;
-        const inverse = 1 - progress;
-        const modelX = inverse ** 3 * tubeStart.x
-          + 3 * inverse ** 2 * progress * tubeControlOne.x
-          + 3 * inverse * progress ** 2 * tubeControlTwo.x
-          + progress ** 3 * tubeEnd.x;
-        const modelY = inverse ** 3 * tubeStart.y
-          + 3 * inverse ** 2 * progress * tubeControlOne.y
-          + 3 * inverse * progress ** 2 * tubeControlTwo.y
-          + progress ** 3 * tubeEnd.y;
-        addPoint(modelX, modelY, index % 6 === 0);
-        if (index % 2 === 0) addPoint(modelX - .014, modelY + .004);
-      }
-
-      for (let ring = 0; ring < 3; ring += 1) {
-        const radiusX = .035 + ring * .014;
-        const radiusY = .025 + ring * .009;
-        for (let index = 0; index < 12 + ring * 3; index += 1) {
-          const angle = (index / (12 + ring * 3)) * Math.PI * 2;
-          addPoint(.185 + Math.cos(angle) * radiusX, .19 + Math.sin(angle) * radiusY, ring === 0);
-        }
-      }
-      for (let wave = 0; wave < 3; wave += 1) {
-        const radius = .085 + wave * .055;
-        for (let index = 0; index <= 10 + wave * 2; index += 1) {
-          const angle = -.72 + (index / (10 + wave * 2)) * 1.44;
-          addPoint(.195 + Math.cos(angle) * radius, .19 + Math.sin(angle) * radius, wave === 0);
-        }
-      }
-
-      hearingAidParticles = points.map((point, index) => {
-        const scatterX = Math.sin(index * 91.73) * 7;
-        const scatterY = Math.cos(index * 47.11) * 7;
-        return {
-          homeX: point.x,
-          homeY: point.y,
-          x: point.x + scatterX,
-          y: point.y + scatterY,
-          velocityX: 0,
-          velocityY: 0,
-          size: 1.25 + ((index * 17) % 9) * .13,
-          phase: index * .61,
-          accent: Boolean(point.accent),
-        };
-      });
-
-      const connectionDistance = scale * .046;
-      const connectionCounts = hearingAidParticles.map(() => 0);
-      hearingAidLinks = [];
-      hearingAidParticles.forEach((particle, first) => {
-        const nearest = hearingAidParticles
-          .map((candidate, second) => ({
-            second,
-            distance: second === first
-              ? Number.POSITIVE_INFINITY
-              : Math.hypot(candidate.homeX - particle.homeX, candidate.homeY - particle.homeY),
-          }))
-          .filter((candidate) => candidate.distance < connectionDistance)
-          .sort((left, right) => left.distance - right.distance)
-          .slice(0, 3);
-
-        nearest.forEach((candidate, rank) => {
-          if (candidate.second < first || connectionCounts[first] >= 2 || connectionCounts[candidate.second] >= 3) return;
-          if (rank > 0 && (first + candidate.second) % 3 !== 0) return;
-          hearingAidLinks.push({
-            first,
-            second: candidate.second,
-            accent: particle.accent || hearingAidParticles[candidate.second].accent,
-          });
-          connectionCounts[first] += 1;
-          connectionCounts[candidate.second] += 1;
-        });
-      });
-    }
-
-    function resize() {
-      const bounds = canvasElement.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = Math.max(1, bounds.width);
-      height = Math.max(1, bounds.height);
-      canvasElement.width = Math.round(width * ratio);
-      canvasElement.height = Math.round(height * ratio);
-      drawingContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      pointer.x = width * .5;
-      pointer.y = height * .45;
-      source.x = pointer.x;
-      source.y = pointer.y;
-      particles = Array.from({ length: width < 520 ? 34 : 52 }, (_, index) => ({
-        offset: ((index * 83.37) % 1000) / 1000,
-        band: index % 8,
-        speed: .68 + (index % 6) * .09,
-        phase: index * .77,
-      }));
-      rebuildHearingAid();
-      if (reducedMotion) draw(0);
-    }
-
-    function updateSource(time: number) {
-      const idleX = width * .5 + Math.cos(time * .00045) * width * .08;
-      const idleY = height * .45 + Math.sin(time * .0006) * height * .06;
-      const targetX = pointer.active ? pointer.x : idleX;
-      const targetY = pointer.active ? pointer.y : idleY;
-      source.x += (targetX - source.x) * .09;
-      source.y += (targetY - source.y) * .09;
-    }
-
-    function drawWaves(time: number) {
-      const maxRadius = Math.hypot(width, height) * .72;
-      drawingContext.save();
-      drawingContext.globalCompositeOperation = highContrast ? "source-over" : "screen";
-
-      for (let index = 0; index < 7; index += 1) {
-        const radius = ((time * .05 + index * (maxRadius / 6.2)) % maxRadius) + 10;
-        const alpha = Math.max(0, 1 - radius / maxRadius) * (index % 2 === 0 ? .44 : .26);
-        drawingContext.beginPath();
-        drawingContext.arc(source.x, source.y, radius, -.2, Math.PI * 1.72);
-        drawingContext.strokeStyle = `rgba(${index % 2 === 0 ? palette.secondary : palette.primary}, ${alpha})`;
-        drawingContext.lineWidth = index % 3 === 0 ? 2 : 1;
-        drawingContext.stroke();
-      }
-
-      drawingContext.beginPath();
-      drawingContext.arc(source.x, source.y, 8 + Math.sin(time * .003) * 2, 0, Math.PI * 2);
-      drawingContext.fillStyle = `rgba(${palette.primary}, .92)`;
-      drawingContext.shadowBlur = 22;
-      drawingContext.shadowColor = `rgba(${palette.primary}, .72)`;
-      drawingContext.fill();
-      drawingContext.restore();
-    }
-
-    function drawHearingAid(time: number) {
-      const influenceRadius = Math.min(220, Math.max(135, width * .34));
-      drawingContext.save();
-      drawingContext.globalCompositeOperation = highContrast ? "source-over" : "screen";
-
-      hearingAidParticles.forEach((particle) => {
-        const idleX = Math.sin(time * .0011 + particle.phase) * .55;
-        const idleY = Math.cos(time * .0009 + particle.phase) * .55;
-        const targetX = particle.homeX + idleX;
-        const targetY = particle.homeY + idleY;
-        const pointerX = pointer.x - particle.x;
-        const pointerY = pointer.y - particle.y;
-        const pointerDistance = Math.max(1, Math.hypot(pointerX, pointerY));
-        const influence = pointer.active && pointerDistance < influenceRadius
-          ? Math.pow(1 - pointerDistance / influenceRadius, 2)
-          : 0;
-
-        particle.velocityX += (targetX - particle.x) * .026;
-        particle.velocityY += (targetY - particle.y) * .026;
-        particle.velocityX += (pointerX / pointerDistance) * influence * .82;
-        particle.velocityY += (pointerY / pointerDistance) * influence * .82;
-        particle.velocityX *= .855;
-        particle.velocityY *= .855;
-        particle.x += particle.velocityX;
-        particle.y += particle.velocityY;
-      });
-
-      drawingContext.shadowBlur = 0;
-      hearingAidLinks.forEach((link) => {
-        const first = hearingAidParticles[link.first];
-        const second = hearingAidParticles[link.second];
-        const currentDistance = Math.hypot(second.x - first.x, second.y - first.y);
-        const restingDistance = Math.max(1, Math.hypot(second.homeX - first.homeX, second.homeY - first.homeY));
-        const stretchFade = Math.max(.12, 1 - Math.max(0, currentDistance / restingDistance - 1) * .52);
-        const pointerDistance = Math.min(
-          Math.hypot(pointer.x - first.x, pointer.y - first.y),
-          Math.hypot(pointer.x - second.x, pointer.y - second.y),
-        );
-        const pointerGlow = pointer.active && pointerDistance < influenceRadius
-          ? Math.pow(1 - pointerDistance / influenceRadius, 2)
-          : 0;
-        const color = link.accent ? palette.primary : palette.secondary;
-
-        drawingContext.beginPath();
-        drawingContext.moveTo(first.x, first.y);
-        drawingContext.lineTo(second.x, second.y);
-        drawingContext.strokeStyle = `rgba(${color}, ${(link.accent ? .3 : .15) * stretchFade + pointerGlow * .32})`;
-        drawingContext.lineWidth = .55 + pointerGlow * .8;
-        drawingContext.stroke();
-      });
-
-      hearingAidParticles.forEach((particle) => {
-        const pointerDistance = Math.hypot(pointer.x - particle.x, pointer.y - particle.y);
-        const influence = pointer.active && pointerDistance < influenceRadius
-          ? Math.pow(1 - pointerDistance / influenceRadius, 2)
-          : 0;
-
-        const radius = particle.size + influence * 1.8;
-        const color = particle.accent ? palette.primary : palette.secondary;
-        drawingContext.beginPath();
-        drawingContext.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
-        drawingContext.fillStyle = `rgba(${color}, ${.48 + influence * .48})`;
-        if (influence > .1) {
-          drawingContext.shadowBlur = 12 + influence * 12;
-          drawingContext.shadowColor = `rgba(${palette.primary}, .72)`;
-        } else {
-          drawingContext.shadowBlur = 0;
-        }
-        drawingContext.fill();
-      });
-
-      if (pointer.active) {
-        const halo = drawingContext.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, influenceRadius);
-        halo.addColorStop(0, `rgba(${palette.primary}, .13)`);
-        halo.addColorStop(.45, `rgba(${palette.primary}, .035)`);
-        halo.addColorStop(1, `rgba(${palette.primary}, 0)`);
-        drawingContext.fillStyle = halo;
-        drawingContext.fillRect(pointer.x - influenceRadius, pointer.y - influenceRadius, influenceRadius * 2, influenceRadius * 2);
-      }
-      drawingContext.restore();
-    }
-
-    function drawSpeech(time: number) {
-      drawingContext.save();
-      drawingContext.globalCompositeOperation = highContrast ? "source-over" : "screen";
-
-      particles.forEach((particle, index) => {
-        const travel = (particle.offset + time * .000035 * particle.speed) % 1;
-        let x = -35 + travel * (width + 70);
-        let y = height * (.2 + particle.band * .075) + Math.sin(time * .0012 + particle.phase) * 10;
-        const distance = Math.hypot(source.x - x, source.y - y);
-        const pull = distance < 230 ? Math.pow(1 - distance / 230, 2) : 0;
-        x += (source.x - x) * pull * .22;
-        y += (source.y - y) * pull * .6;
-        const alpha = .18 + pull * .62;
-        const color = index % 4 === 0 ? palette.primary : palette.secondary;
-
-        drawingContext.beginPath();
-        drawingContext.moveTo(x - (8 + particle.speed * 7), y);
-        drawingContext.lineTo(x, y);
-        drawingContext.strokeStyle = `rgba(${color}, ${alpha * .58})`;
-        drawingContext.lineWidth = pull > .25 ? 1.6 : .7;
-        drawingContext.stroke();
-        drawingContext.beginPath();
-        drawingContext.arc(x, y, pull > .2 ? 2.4 : 1.35, 0, Math.PI * 2);
-        drawingContext.fillStyle = `rgba(${color}, ${alpha})`;
-        drawingContext.fill();
-      });
-
-      drawingContext.beginPath();
-      drawingContext.arc(source.x, source.y, 52 + Math.sin(time * .002) * 6, 0, Math.PI * 2);
-      drawingContext.strokeStyle = `rgba(${palette.primary}, .38)`;
-      drawingContext.lineWidth = 1.5;
-      drawingContext.stroke();
-      drawingContext.restore();
-    }
-
-    function drawSpectrum(time: number) {
-      const count = width < 520 ? 25 : 39;
-      const usableWidth = width * .84;
-      const startX = width * .08;
-      const gap = usableWidth / count;
-      const baseY = height * .72;
-      drawingContext.save();
-      drawingContext.globalCompositeOperation = highContrast ? "source-over" : "screen";
-
-      for (let index = 0; index < count; index += 1) {
-        const x = startX + index * gap;
-        const distance = Math.abs(x - source.x);
-        const influence = pointer.active ? Math.max(0, 1 - distance / (width * .25)) : .22;
-        const rhythm = .5 + Math.sin(time * .0022 + index * .72) * .22 + Math.sin(time * .0011 + index * .27) * .16;
-        const barHeight = Math.max(14, height * (.08 + rhythm * .18 + influence * .24));
-        const gradient = drawingContext.createLinearGradient(0, baseY, 0, baseY - barHeight);
-        gradient.addColorStop(0, `rgba(${palette.soft}, .16)`);
-        gradient.addColorStop(.55, `rgba(${palette.secondary}, ${.2 + influence * .34})`);
-        gradient.addColorStop(1, `rgba(${palette.primary}, ${.42 + influence * .5})`);
-        drawingContext.fillStyle = gradient;
-        drawingContext.fillRect(x, baseY - barHeight, Math.max(2, gap * .38), barHeight);
-      }
-      drawingContext.restore();
-    }
-
-    function draw(time: number) {
-      drawingContext.clearRect(0, 0, width, height);
-      updateSource(time);
-      if (mode === "hearing-aid") drawHearingAid(time);
-      if (mode === "waves") drawWaves(time);
-      if (mode === "speech") drawSpeech(time);
-      if (mode === "spectrum") drawSpectrum(time);
-    }
-
-    function render(time: number) {
-      if (!visible || document.hidden) {
-        running = false;
-        return;
-      }
-      draw(time);
-      frame = window.requestAnimationFrame(render);
-    }
-
-    function start() {
-      if (reducedMotion || running || !visible || document.hidden) return;
-      running = true;
-      frame = window.requestAnimationFrame(render);
-    }
-
-    function stop() {
-      if (frame) window.cancelAnimationFrame(frame);
-      running = false;
-    }
-
-    function handlePointerMove(event: PointerEvent) {
-      const bounds = canvasElement.getBoundingClientRect();
-      pointer.x = event.clientX - bounds.left;
-      pointer.y = event.clientY - bounds.top;
-      pointer.active = true;
-    }
-
-    function handlePointerLeave() {
-      pointer.active = false;
-    }
-
-    function handleVisibilityChange() {
-      if (document.hidden) stop();
-      else start();
-    }
-
-    const resizeObserver = new ResizeObserver(resize);
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) start();
-      else stop();
-    });
-
-    resizeObserver.observe(canvasElement);
-    visibilityObserver.observe(canvasElement);
-    stage.addEventListener("pointermove", handlePointerMove);
-    stage.addEventListener("pointerleave", handlePointerLeave);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    resize();
-    if (reducedMotion) draw(0);
-    else start();
-
-    return () => {
-      stop();
-      resizeObserver.disconnect();
-      visibilityObserver.disconnect();
-      stage.removeEventListener("pointermove", handlePointerMove);
-      stage.removeEventListener("pointerleave", handlePointerLeave);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [mode, highContrast]);
-
-  return <canvas className="tmc-sound-canvas" ref={canvasRef} aria-hidden="true" />;
-}
-
 export default function TmcPage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const [textSize, setTextSize] = useState<TextSize>("100");
   const [highContrast, setHighContrast] = useState(false);
-  const [soundMotion, setSoundMotion] = useState<SoundMotionMode>("hearing-aid");
+  const [reception, setReception] = useState(() => window.location.hash === "#recepcja");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [reviewIndex, setReviewIndex] = useState(0);
 
   useEffect(() => {
@@ -528,14 +89,9 @@ export default function TmcPage() {
           setTextSize(savedSize as TextSize);
         }
         setHighContrast(window.localStorage.getItem("tmc-high-contrast") === "true");
-        const savedMotion = window.localStorage.getItem("tmc-sound-motion-v2");
-        if (soundMotionModes.some((motion) => motion.id === savedMotion)) {
-          setSoundMotion(savedMotion as SoundMotionMode);
-        }
       } catch {
         // Zablokowane preferencje nie mogą utrudnić wejścia na stronę.
       }
-      setPreferencesLoaded(true);
     });
 
     return () => window.cancelAnimationFrame(frame);
@@ -590,15 +146,20 @@ export default function TmcPage() {
     });
   }
 
-  function changeSoundMotion(mode: SoundMotionMode) {
-    setSoundMotion(mode);
-    try {
-      window.localStorage.setItem("tmc-sound-motion-v2", mode);
-    } catch {
-      // Animacja pozostaje wybrana do końca bieżącej wizyty.
-    }
-  }
+  useEffect(() => {
+    const handleHash = () => setReception(window.location.hash === "#recepcja");
+    window.addEventListener("hashchange", handleHash);
+    return () => window.removeEventListener("hashchange", handleHash);
+  }, []);
 
+  useEffect(() => {
+    if (reception) {
+      window.scrollTo(0, 0);
+      document.getElementById("tmc-main")?.focus({ preventScroll: true });
+    } else {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    }
+  }, [reception]);
   function showReview(index: number) {
     setReviewIndex((index + customerReviews.length) % customerReviews.length);
   }
@@ -610,11 +171,11 @@ export default function TmcPage() {
   return (
     <div
       ref={pageRef}
-      className={`tmc-page ${preferencesLoaded ? "tmc-preferences-ready" : ""}`}
+      className="tmc-page"
       data-text-size={textSize}
       data-high-contrast={highContrast ? "true" : "false"}
     >
-      <a className="tmc-skip-link" href="#tmc-main">Przejdź do głównej treści</a>
+      <a className="tmc-skip-link" href={reception ? "#recepcja" : "#tmc-main"} onClick={reception ? (event) => { event.preventDefault(); document.getElementById("tmc-main")?.focus(); } : undefined}>Przejdź do głównej treści</a>
 
       <aside className="tmc-accessibility" aria-label="Ustawienia dostępności">
         <div className="tmc-accessibility-inner">
@@ -640,7 +201,7 @@ export default function TmcPage() {
             aria-pressed={highContrast}
             onClick={toggleContrast}
           >
-            <span aria-hidden="true" /> Wysoki kontrast
+            <span aria-hidden="true" /> Kontrast
           </button>
           <span className="tmc-setting-status" aria-live="polite">
             Tekst {textSize}%. {highContrast ? "Wysoki kontrast włączony." : ""}
@@ -693,69 +254,28 @@ export default function TmcPage() {
         </nav>
       </header>
 
-      <main id="tmc-main">
+      {reception ? <Reception /> : <main id="tmc-main">
         <section className="tmc-hero" id="start">
           <div className="tmc-hero-copy">
-            <p className="tmc-eyebrow"><span aria-hidden="true" /> Aparaty słuchowe w Białymstoku · od 1990 roku</p>
-            <h1>Znów słyszeć<br /><em>to, co ważne.</em></h1>
-            <p className="tmc-hero-lead">
-              Pomożemy Ci sprawdzić słuch, zrozumieć wynik i wybrać rozwiązanie dopasowane do Twojego życia.
-              Bez pośpiechu i bez trudnych słów.
-            </p>
+            <p className="tmc-eyebrow"><span aria-hidden="true" /> TMC Aparaty Słuchowe · Białystok</p>
+            <h1>Badanie słuchu.<br /><em>Spokojna rozmowa.</em></h1>
+            <p className="tmc-hero-lead">Sprawdzimy Twój słuch, wyjaśnimy wynik i pomożemy dobrać aparat do Twoich codziennych potrzeb.</p>
             <div className="tmc-hero-actions">
-              <a className="tmc-button tmc-button-primary" href="tel:+48857445534">
-                Umów badanie telefonicznie <span aria-hidden="true">→</span>
-              </a>
-              <a className="tmc-button tmc-button-secondary" href="#pierwsza-wizyta">
-                Jak wygląda pierwsza wizyta
-              </a>
+              <a className="tmc-button tmc-button-primary" href="#rezerwacja">Zobacz terminy demo</a>
+              <a className="tmc-button tmc-button-secondary" href="tel:+48857445534">Zadzwoń: 85 744 55 34</a>
             </div>
-            <ul className="tmc-hero-assurances" aria-label="Najważniejsze informacje">
-              <li><strong>Ponad 35 lat</strong><span>doświadczenia w protetyce słuchu</span></li>
-              <li><strong>Białystok</strong><span>ul. Stołeczna 2</span></li>
-              <li><strong>Dogodne terminy</strong><span>po uzgodnieniu także później i w sobotę</span></li>
+            <ul className="tmc-hero-assurances" aria-label="Informacje o gabinecie">
+              <li><strong>Od 1990 roku</strong><span>protetyka słuchu</span></li>
+              <li><strong>Stołeczna 2</strong><span>lokal 103 · parter</span></li>
+              <li><strong>Badanie i dobór</strong><span>serwis na miejscu</span></li>
             </ul>
           </div>
-
-          <div className="tmc-hero-visual">
-            <div className="tmc-sound-visual" data-motion-mode={soundMotion} aria-hidden="true">
-              <TmcSoundField mode={soundMotion} highContrast={highContrast} />
-              <span className="tmc-sound-ring tmc-ring-one" />
-              <span className="tmc-sound-ring tmc-ring-two" />
-              <span className="tmc-sound-ring tmc-ring-three" />
-              <span className="tmc-sound-core"><i /><i /><i /></span>
-              <div className="tmc-word tmc-word-one">Słyszeć</div>
-              <div className="tmc-word tmc-word-two">Rozumieć</div>
-              <div className="tmc-word tmc-word-three">Rozmawiać</div>
-            </div>
-            <div className="tmc-visual-note">
-              <span>Tu zaczyna się lepsza rozmowa</span>
-              <strong>Porusz kursorem po ilustracji</strong>
-            </div>
-            <div className="tmc-motion-picker">
-              <div className="tmc-motion-label">
-                <span>Dźwięk w ruchu</span>
-                <strong>{soundMotionModes.findIndex((motion) => motion.id === soundMotion) + 1}/{soundMotionModes.length}</strong>
-              </div>
-              <div className="tmc-motion-options" role="tablist" aria-label="Wybierz animację związaną ze słuchem">
-                {soundMotionModes.map((motion) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={soundMotion === motion.id}
-                    aria-label={motion.description}
-                    className={soundMotion === motion.id ? "tmc-motion-active" : ""}
-                    onClick={() => changeSoundMotion(motion.id)}
-                    key={motion.id}
-                  >
-                    {motion.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <figure className="tmc-hero-photo">
+            <img src={heroImage} alt="Specjalistka pokazuje pacjentce niewielki aparat słuchowy" width="1100" height="825" fetchPriority="high" />
+          </figure>
         </section>
 
+        <Booking />
         <section className="tmc-help" aria-labelledby="tmc-help-title">
           <div className="tmc-section-heading" data-tmc-reveal>
             <p className="tmc-eyebrow"><span aria-hidden="true" /> W czym możemy pomóc?</p>
@@ -920,13 +440,7 @@ export default function TmcPage() {
             </ol>
           </div>
           <div className="tmc-map-card" data-tmc-reveal>
-            <iframe
-              title="Mapa dojazdu do TMC Aparaty Słuchowe przy ulicy Stołecznej 2 w Białymstoku"
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2393.7273944173944!2d23.143805316529257!3d53.13303897993498!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x471ffc120643c251%3A0xde9079384b85565c!2s%22TMC%22+APARATY+S%C5%81UCHOWE+s.c.!5e0!3m2!1spl!2spl!4v1535887497107"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allowFullScreen
-            />
+
             <div className="tmc-map-address">
               <span>Adres docelowy</span>
               <strong>ul. Stołeczna 2, lokal 103</strong>
@@ -966,7 +480,7 @@ export default function TmcPage() {
             </div>
           </div>
         </section>
-      </main>
+      </main>}
 
       <footer className="tmc-footer">
         <p className="demo-notice">Projekt koncepcyjny — nieoficjalna strona TMC.</p>
@@ -976,7 +490,7 @@ export default function TmcPage() {
             <span className="tmc-logo-copy">aparaty<br />słuchowe</span>
           </a>
           <p>Słyszeć. Rozumieć. Rozmawiać.</p>
-          <a href="#start">Wróć na górę ↑</a>
+          <div className="tmc-footer-links"><a href="#start">Wróć na stronę główną</a><a href="#recepcja">Panel recepcji · demo</a></div>
         </div>
         <p className="tmc-medical-notice">
           To jest wyrób medyczny. Używaj go zgodnie z instrukcją używania lub etykietą.
@@ -984,10 +498,10 @@ export default function TmcPage() {
         <div className="tmc-footer-bottom"><span>© {new Date().getFullYear()} TMC Aparaty Słuchowe</span><span>Białystok · od 1990 roku</span></div>
       </footer>
 
-      <nav className="tmc-mobile-contact" aria-label="Szybki kontakt">
+      {!reception && <nav className="tmc-mobile-contact" aria-label="Szybki kontakt">
         <a href="tel:+48857445534">Zadzwoń</a>
-        <a href="#kontakt">Kontakt i dojazd</a>
-      </nav>
+        <a href="#rezerwacja">Terminy demo</a>
+      </nav>}
     </div>
   );
 }
