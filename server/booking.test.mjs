@@ -13,14 +13,20 @@ const now = localTime(day, 8);
 const atNine = localTime(day, 9);
 const choice = (specialistId, start, serviceId = "badanie", roomId) => ({ specialistId, start, serviceId, roomId });
 const create = (details) => ({ kind: "create", key: randomUUID(), choice: details });
+const block = (resource, resourceId, start, end) => ({ kind: "block", key: randomUUID(), block: { resource, resourceId, start, end } });
 
 if (!isMainThread) {
   const schedule = openSchedule(workerData.path);
   parentPort.postMessage("ready");
   parentPort.once("message", () => {
     try {
-      schedule.mutate(create(choice(workerData.specialist, atNine)), now);
-      parentPort.postMessage("confirmed");
+      if (workerData.specialist === "block") {
+        schedule.mutate(block("roomId", "a", atNine, localTime(day, 10)), now);
+        parentPort.postMessage("blocked");
+      } else {
+        schedule.mutate(create(choice(workerData.specialist, atNine)), now);
+        parentPort.postMessage("confirmed");
+      }
     } catch (error) {
       parentPort.postMessage(error.code);
     } finally {
@@ -62,11 +68,11 @@ if (!isMainThread) {
     }
   });
 
-  test("dwa równoległe połączenia przydzielają jedyny gabinet dokładnie jednej osobie", async () => {
+  async function race(contenders) {
     const directory = mkdtempSync(join(tmpdir(), "tmc-booking-"));
     const path = join(directory, "test.sqlite");
     openSchedule(path).close();
-    const workers = ["anna", "jan"].map((specialist) => new Worker(new URL(import.meta.url), { workerData: { path, specialist } }));
+    const workers = contenders.map((specialist) => new Worker(new URL(import.meta.url), { workerData: { path, specialist } }));
     try {
       const results = workers.map((worker) => new Promise((resolve, reject) => {
         worker.on("error", reject);
@@ -81,13 +87,51 @@ if (!isMainThread) {
         worker.once("message", resolve);
       })));
       workers.forEach((worker) => worker.postMessage("start"));
-      assert.deepEqual((await Promise.all(results)).sort(), ["SLOT_UNAVAILABLE", "confirmed"]);
+      const outcomes = (await Promise.all(results)).sort();
       const schedule = openSchedule(path);
-      assert.equal(schedule.list().length, 1);
+      const calendar = schedule.calendar();
       schedule.close();
+      return { outcomes, calendar };
     } finally {
       await Promise.all(workers.map((worker) => worker.terminate()));
       rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  test("dwa równoległe połączenia przydzielają jedyny gabinet dokładnie jednej osobie", async () => {
+    const { outcomes, calendar } = await race(["anna", "jan"]);
+    assert.deepEqual(outcomes, ["SLOT_UNAVAILABLE", "confirmed"]);
+    assert.equal(calendar.visits.length, 1);
+  });
+
+  test("równoległe dodanie blokady i rezerwacja nigdy nie zapisują obu naraz", async () => {
+    const { outcomes, calendar } = await race(["anna", "block"]);
+    assert.equal(calendar.visits.length + calendar.blocks.length, 1);
+    if (calendar.visits.length) assert.deepEqual(outcomes, ["APPOINTMENT_CONFLICT", "confirmed"]);
+    else assert.deepEqual(outcomes, ["SLOT_UNAVAILABLE", "blocked"]);
+  });
+
+  test("blokada gabinetu znika z podpowiedzi, po zdjęciu termin wraca", () => {
+    const schedule = openSchedule(":memory:");
+    try {
+      const close = block("roomId", "a", atNine, localTime(day, 10));
+      const saved = schedule.mutate(close, now);
+      assert.deepEqual(schedule.mutate(close, now), saved);
+      const { visits, blocks } = schedule.calendar();
+      const query = { serviceId: "badanie", specialistId: "anna", day };
+      assert.equal(availability(query, visits, now, blocks)[0].start, localTime(day, 10));
+      assert.throws(() => schedule.mutate(create(choice("jan", atNine)), now), { code: "SLOT_UNAVAILABLE" });
+      assert.throws(() => schedule.mutate({ ...close, key: randomUUID() }, now), { code: "BLOCK_CONFLICT" });
+      assert.equal(schedule.mutate(create(choice("jan", atNine, "dobor")), now).roomId, "b");
+      const remove = { kind: "unblock", key: randomUUID(), id: saved.id };
+      assert.deepEqual(schedule.mutate(remove, now), schedule.mutate(remove, now));
+      assert.equal(schedule.mutate(create(choice("anna", atNine)), now).roomId, "a");
+      assert.throws(() => schedule.mutate(block("specialistId", "anna", atNine, localTime(day, 10)), now), {
+        code: "APPOINTMENT_CONFLICT",
+      });
+      assert.equal(schedule.calendar().blocks.length, 0);
+    } finally {
+      schedule.close();
     }
   });
 

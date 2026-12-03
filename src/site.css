@@ -190,8 +190,20 @@
     linear-gradient(115deg, var(--tmc-paper), var(--tmc-bg));
 }
 
-.tmc-hero-photo { margin: 0; min-width: 0; overflow: hidden; border-radius: 1.4rem; background: var(--tmc-soft); }
-.tmc-hero-photo img { width: 100%; height: auto; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
+.tmc-next-visit {
+  min-width: 0;
+  padding: clamp(1.3rem, 3.65vw, 3.25rem);
+  background: var(--tmc-teal-dark);
+  color: var(--tmc-on-dark);
+  border: 1px solid var(--tmc-line);
+  border-radius: 1.4rem;
+}
+.tmc-next-visit .tmc-next-kicker { margin: 0 0 .45em; font-weight: 700; }
+.tmc-next-visit h2 { margin: 0 0 .7em; font: 400 clamp(1.8em, 3.8vw, 3.15em)/1.05 Georgia, serif; }
+.tmc-next-slot { min-height: 8em; padding: 1.1em 1.3em; border: 1px solid var(--tmc-line); border-radius: .75rem; background: var(--tmc-paper); color: var(--tmc-ink); }
+.tmc-next-slot p { margin: 0; }
+.tmc-next-slot strong { display: block; font-size: clamp(1.6em, 3vw, 2.5em); font-variant-numeric: tabular-nums; line-height: 1.18; margin: .2em 0; }
+.tmc-next-day::first-letter { text-transform: uppercase; }
 .tmc-hero .tmc-hero-copy h1 { font-size: clamp(2.6em, 5.2vw, 5.45em); letter-spacing: -.055em; }
 .tmc-hero .tmc-hero-lead { margin-top: 1em; }
 .tmc-hero .tmc-hero-assurances { margin-top: 1.6em; }
@@ -545,6 +557,6 @@
 
 @media (forced-colors: active) {
   .tmc-page *, .tmc-page *::before, .tmc-page *::after { forced-color-adjust: auto; }
-  .tmc-hero-photo, .tmc-aids-visual { display: none; }
+  .tmc-aids-visual { display: none; }
   .tmc-map-card, .tmc-service-grid, .tmc-trust-grid { border: 2px solid CanvasText; }
 }

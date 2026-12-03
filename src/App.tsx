@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Booking, Reception } from "./booking/Booking";
-import heroImage from "./assets/konsultacja-sluchu.webp";
+import { Booking, NextVisit, Reception } from "./booking/Booking";
 
 type TextSize = "100" | "125" | "150";
 const textSizes: { value: TextSize; label: string; shortLabel: string }[] = [
@@ -80,6 +79,7 @@ export default function TmcPage() {
   const [reception, setReception] = useState(() => window.location.hash === "#recepcja");
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewIndex, setReviewIndex] = useState(0);
+  const [bookingRevision, setBookingRevision] = useState(0);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -270,12 +270,10 @@ export default function TmcPage() {
               <li><strong>Badanie i dobór</strong><span>serwis na miejscu</span></li>
             </ul>
           </div>
-          <figure className="tmc-hero-photo">
-            <img src={heroImage} alt="Specjalistka pokazuje pacjentce niewielki aparat słuchowy" width="1100" height="825" fetchPriority="high" />
-          </figure>
+          <NextVisit revision={bookingRevision} />
         </section>
 
-        <Booking />
+        <Booking onSaved={() => setBookingRevision((revision) => revision + 1)} />
         <section className="tmc-help" aria-labelledby="tmc-help-title">
           <div className="tmc-section-heading" data-tmc-reveal>
             <p className="tmc-eyebrow"><span aria-hidden="true" /> W czym możemy pomóc?</p>

@@ -26,6 +26,16 @@ async function parseCommand(request) {
   try { input = JSON.parse(data); } catch { throw invalid(); }
   if (!input || typeof input.key !== "string" || !/^[\da-f-]{36}$/.test(input.key)) throw invalid();
   const { kind, key } = input;
+  if (kind === "unblock" && typeof input.id === "string" && /^[\da-f-]{36}$/.test(input.id)) {
+    return { kind, key, id: input.id };
+  }
+  if (kind === "block") {
+    const block = input.block;
+    if (!block || (block.resource !== "roomId" && block.resource !== "specialistId")
+      || typeof block.resourceId !== "string" || !Number.isSafeInteger(block.start) || !Number.isSafeInteger(block.end)) throw invalid();
+    const { resource, resourceId, start, end } = block;
+    return { kind, key, block: { resource, resourceId, start, end } };
+  }
   if (kind !== "create" && kind !== "move" && kind !== "cancel") throw invalid();
   const edit = kind === "create" ? {} : { id: input.id, version: input.version };
   if (kind !== "create" && (typeof edit.id !== "string" || edit.id.length > 36
@@ -46,14 +56,18 @@ createServer(async (request, response) => {
   }
   try {
     const url = new URL(request.url, "http://127.0.0.1");
-    if (request.method === "GET" && url.pathname === "/api/calendar") return respond(response, 200, schedule.list());
+    if (request.method === "GET" && url.pathname === "/api/calendar") return respond(response, 200, schedule.calendar());
     if (request.method === "GET" && url.pathname === "/api/availability") {
       const options = Object.fromEntries(url.searchParams);
-      const visits = schedule.list().filter((visit) => visit.id !== options.excludeId);
-      return respond(response, 200, availability(options, visits, Date.now()));
+      const { visits, blocks } = schedule.calendar();
+      return respond(response, 200, availability(options, visits.filter((visit) => visit.id !== options.excludeId), Date.now(), blocks));
     }
-    if (request.method === "POST" && url.pathname === "/api/appointments") {
-      return respond(response, 200, schedule.mutate(await parseCommand(request)));
+    if (request.method === "POST" && ["/api/appointments", "/api/blocks"].includes(url.pathname)) {
+      const command = await parseCommand(request);
+      if ((url.pathname === "/api/blocks") !== (command.kind === "block" || command.kind === "unblock")) {
+        return respond(response, 422, { code: "INVALID_INPUT", message: "Nieprawidłowa operacja dla wybranego zasobu." });
+      }
+      return respond(response, 200, schedule.mutate(command));
     }
     return respond(response, 404, { code: "NOT_FOUND", message: "Nie znaleziono zasobu." });
   } catch (error) {

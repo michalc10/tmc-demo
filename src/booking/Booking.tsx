@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { backedByServer, listAppointments, saveAppointment, searchSlots } from "./client";
+import { backedByServer, getCalendar, saveAppointment, saveBlock, searchSlots } from "./client";
+import { BlockForm } from "./BlockForm";
 import { addDays, BookingError, dayLabel, localDay, localTime, rooms, specialistName, specialists, timeLabel, visitServices } from "./model";
-import type { Appointment, BookingCommand, Slot } from "./model";
+import type { Appointment, BlockCommand, BookingCommand, Calendar, Slot } from "./model";
 import "./booking.css";
 
 type Props = {
@@ -12,6 +13,30 @@ type Props = {
 
 function message(error: unknown): string {
   return error instanceof BookingError ? error.message : "Nie można połączyć się z kalendarzem. Spróbuj ponownie.";
+}
+
+export function NextVisit({ revision }: { revision: number }) {
+  const [next, setNext] = useState<Slot | null>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    searchSlots({ serviceId: "badanie" }).then(
+      (slots) => { if (active) { setNext(slots[0] ?? null); setFailed(false); } },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [revision]);
+
+  return <aside className="tmc-next-visit" aria-labelledby="tmc-next-visit-title">
+    <p className="tmc-next-kicker">Kalendarz demonstracyjny</p>
+    <h2 id="tmc-next-visit-title">Najbliższy termin</h2>
+    <div className="tmc-next-slot">
+      <p>Badanie słuchu · 30 min</p>
+      {failed ? <p role="status">Kalendarz chwilowo niedostępny.</p>
+        : next ? <><strong>{timeLabel(next)}</strong><p className="tmc-next-day">{dayLabel(next.start)}</p></>
+        : <p role="status">{next === null ? "Brak wolnych terminów w najbliższych 30 dniach." : "Sprawdzamy dostępność…"}</p>}
+    </div>
+  </aside>;
 }
 
 export function Booking({ staff = false, moving, onSaved }: Props) {
@@ -174,8 +199,8 @@ export function Booking({ staff = false, moving, onSaved }: Props) {
 export function Reception() {
   const [day, setDay] = useState(localDay(Date.now()));
   const [group, setGroup] = useState<"specialistId" | "roomId">("specialistId");
-  const [visits, setVisits] = useState<Appointment[] | null>(null);
-  const [editing, setEditing] = useState<Appointment | "new">();
+  const [calendar, setCalendar] = useState<Calendar | null>(null);
+  const [editing, setEditing] = useState<Appointment | "new" | "block">();
   const [cancelling, setCancelling] = useState<Appointment>();
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState("");
@@ -183,14 +208,19 @@ export function Reception() {
   const [busy, setBusy] = useState(false);
   const editRef = useRef<HTMLDivElement>(null);
   const cancelRequest = useRef<BookingCommand>(undefined);
+  const unblockRequest = useRef<BlockCommand>(undefined);
 
   useEffect(() => {
     let active = true;
-    listAppointments().then((items) => { if (active) setVisits(items); }, (reason) => { if (active) setError(message(reason)); });
+    getCalendar().then((items) => { if (active) setCalendar(items); }, (reason) => { if (active) setError(message(reason)); });
     return () => { active = false; };
   }, [revision]);
 
-  useEffect(() => { if (editing) editRef.current?.focus(); }, [editing]);
+  useEffect(() => {
+    if (!editing) return;
+    editRef.current?.focus({ preventScroll: true });
+    editRef.current?.scrollIntoView({ block: "start" });
+  }, [editing]);
 
   function updated(visit: Appointment, feedback: string) {
     setDay(localDay(visit.start)); setEditing(undefined); setCancelling(undefined);
@@ -217,13 +247,37 @@ export function Reception() {
     }
   }
 
+  async function unblock(id: string) {
+    if (busy) return;
+    const previous = unblockRequest.current;
+    const command: BlockCommand = previous?.kind === "unblock" && previous.id === id
+      ? previous : { kind: "unblock", key: crypto.randomUUID(), id };
+    unblockRequest.current = command;
+    setBusy(true);
+    setError("");
+    try {
+      await saveBlock(command);
+      unblockRequest.current = undefined;
+      setStatus("Blokada została zdjęta.");
+      setRevision((value) => value + 1);
+    } catch (reason) {
+      setError(message(reason));
+      if (reason instanceof BookingError && reason.code === "NOT_FOUND") setRevision((value) => value + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const columns = group === "specialistId" ? specialists : rooms;
   return (
     <main className="tmc-booking tmc-reception" id="tmc-main" tabIndex={-1}>
       <div className="reception-heading">
         <div><p className="tmc-eyebrow"><span aria-hidden="true" /> Recepcja · demo</p><h1>Kalendarz wizyt</h1>
           <p>Grafik fikcyjny. {backedByServer ? "Zmiany zapisują się w lokalnej bazie demonstracyjnej." : "Zmiany są widoczne w tej karcie do jej odświeżenia."}</p></div>
-        <button type="button" className="tmc-button tmc-button-primary" onClick={() => setEditing("new")}>Nowa wizyta</button>
+        <div className="reception-actions">
+          <button type="button" onClick={() => setEditing("block")}>Dodaj blokadę</button>
+          <button type="button" className="tmc-button tmc-button-primary" onClick={() => setEditing("new")}>Nowa wizyta</button>
+        </div>
       </div>
       <div className="reception-toolbar">
         <div className="booking-date-nav">
@@ -240,15 +294,19 @@ export function Reception() {
       <h2 className="reception-day">{dayLabel(localTime(day, 12))}</h2>
       {status && <p className="booking-success" role="status">{status}</p>}
       {error && <p className="booking-alert" role="alert">{error} <button type="button" onClick={() => { setError(""); setRevision((value) => value + 1); }}>Odśwież</button></p>}
-      {!visits && !error && <p role="status">Wczytujemy grafik…</p>}
-      {visits && <div className="reception-grid">
+      {!calendar && !error && <p role="status">Wczytujemy grafik…</p>}
+      {calendar && <div className="reception-grid">
         {columns.map((column) => {
-          const daily = visits.filter((visit) => localDay(visit.start) === day && visit[group] === column.id && visit.status === "confirmed")
-            .sort((a, b) => a.start - b.start);
+          const visits = calendar.visits.filter((visit) => localDay(visit.start) === day && visit[group] === column.id && visit.status === "confirmed");
+          const blocks = calendar.blocks.filter((block) => localDay(block.start) === day && block.resource === group && block.resourceId === column.id);
+          const daily = [...visits, ...blocks].sort((a, b) => a.start - b.start);
           return <section className="reception-column" key={column.id}>
             <h3>{column.name}</h3>
-            {daily.length === 0 && <p className="reception-empty">Brak zaplanowanych wizyt</p>}
-            {daily.map((visit) => <article className="reception-visit" key={visit.id}>
+            {daily.length === 0 && <p className="reception-empty">Brak wizyt i blokad</p>}
+            {daily.map((visit) => !("status" in visit) ? <article className="reception-visit reception-block" key={visit.id}>
+              <strong>{timeLabel(visit)}</strong><h4>{visit.resource === "roomId" ? "Gabinet zamknięty" : "Specjalista niedostępny"}</h4>
+              <div className="reception-actions"><button type="button" disabled={busy} onClick={() => void unblock(visit.id)}>Zdejmij blokadę</button></div>
+            </article> : <article className="reception-visit" key={visit.id}>
               <strong>{timeLabel(visit)}</strong><h4>{visitServices.find((item) => item.id === visit.serviceId)?.name}</h4>
               <p>{group === "roomId" ? specialistName(visit.specialistId) : rooms.find((room) => room.id === visit.roomId)?.name}</p>
               {visit.start > Date.now() && <div className="reception-actions">
@@ -265,10 +323,16 @@ export function Reception() {
           <button type="button" disabled={busy} onClick={() => setCancelling(undefined)}>Wróć</button></div>
       </div>}
       {editing && <div ref={editRef} tabIndex={-1} className="reception-editor">
-        <div className="booking-results-head"><h2>{editing === "new" ? "Nowa wizyta" : "Przełóż wizytę"}</h2>
+        <div className="booking-results-head"><h2>{editing === "block" ? "Blokada grafiku" : editing === "new" ? "Nowa wizyta" : "Przełóż wizytę"}</h2>
           <button type="button" className="booking-text-action" onClick={() => setEditing(undefined)}>Zamknij formularz</button></div>
-        <Booking key={editing === "new" ? "new" : editing.id} staff moving={editing === "new" ? undefined : editing}
-          onSaved={(visit) => updated(visit, "Zmiana została zapisana w grafiku.")} />
+        {editing === "block" ? <BlockForm initialDay={day} onSaved={(block) => {
+          setDay(localDay(block.start));
+          setGroup(block.resource);
+          setEditing(undefined);
+          setStatus("Blokada została zapisana w grafiku.");
+          setRevision((value) => value + 1);
+        }} /> : <Booking key={editing === "new" ? "new" : editing.id} staff moving={editing === "new" ? undefined : editing}
+          onSaved={(visit) => updated(visit, "Zmiana została zapisana w grafiku.")} />}
       </div>}
     </main>
   );

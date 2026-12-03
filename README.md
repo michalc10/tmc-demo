@@ -19,6 +19,10 @@ Na stronie wybierz „Zobacz terminy demo”. Widok recepcji jest dostępny przy
 adresie z fragmentem `#recepcja`. Domyślny tryb działa także na GitHub Pages:
 rezerwacje pozostają w pamięci bieżącej karty do jej odświeżenia.
 
+Recepcja może dodać blokadę pokoju lub specjalisty na wybrany przedział.
+Blokada i rezerwacja korzystają z tej samej transakcji. Konflikt pokazuje
+godziny umówionych wizyt do przełożenia. Zdjęcie blokady udostępnia terminy.
+
 Aby sprawdzić współdzielony zapis w SQLite, uruchom w dwóch terminalach:
 
 ```bash
@@ -40,7 +44,3 @@ potwierdzenie źródła grafiku placówki, decyzje RODO, retencja i powiadomieni
 Szczegóły opisuje [plan wdrożenia](docs/plan-wdrozenia-rezerwacji.txt).
 Wersja demonstracyjna zawiera `noindex`. Ustawienia indeksowania i właściwą
 domenę trzeba zatwierdzić przy publikacji oficjalnej strony.
-
-Ilustrację hero wygenerowano w ImageGen. Brief: realistyczna fotografia
-redakcyjna, specjalistka w ciemnozielonym uniformie pokazuje starszej pacjentce
-aparat słuchowy w jasnym gabinecie. Naturalne światło, kadr 4:3, bez tekstu.

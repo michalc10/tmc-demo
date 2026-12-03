@@ -34,7 +34,11 @@
 .reception-empty { color: var(--tmc-muted); }
 .reception-visit { margin-top: .65em; background: var(--tmc-soft); border-radius: .6rem; padding: .7em; }
 .reception-visit p { margin: 0 0 .35em; }
-.reception-editor { margin-top: 1em; }
+.reception-block { border: 1px dashed var(--tmc-muted); }
+.block-form > p:first-child { margin-top: 0; }
+.block-form > button { margin-top: 1em; }
+.tmc-booking .reception-actions .tmc-button-primary { background: var(--tmc-accent); color: var(--tmc-on-accent); }
+.reception-editor { margin-top: 1em; scroll-margin-top: 6rem; }
 .reception-editor .tmc-booking { padding: 0; background: transparent; }
 .reception-editor .tmc-booking-card { padding: 0; border: 0; }
 .reception-editor .booking-results-head { margin-top: 0; }
